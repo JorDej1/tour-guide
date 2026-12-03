@@ -27,4 +27,20 @@ source install/setup.bash
 
 ## Run
 
-Coming Soon
+### Publish the configured tour stops
+
+The stop manager loads the packaged sample `stops.yaml` by default and
+publishes the complete list on `/tour/stops`:
+
+```bash
+ros2 run tour_guide_shared stop_manager
+```
+
+To use a different tour file, set the `stops_file` parameter:
+
+```bash
+ros2 run tour_guide_shared stop_manager --ros-args -p stops_file:=/path/to/stops.yaml
+```
+
+The stop-list publisher uses transient-local durability so subscribers can
+receive the latest list even if they start after the manager.

@@ -1,0 +1,23 @@
+# Stops Configuration Format
+#   name: location string
+#   x: float
+#   y: float
+#   yaw: float,  Robot orientation in radians in relation to the landmarks
+#   priority: int, This is used to determine the order of stops in the tour. Lower numbers are visited first.
+#   narration: string, message to be spoken to tourists at this stop
+
+
+stops:
+  - name: "Lab entrance"
+    x: 1.20
+    y: -0.50
+    yaw: 1.57
+    priority: 3
+    narration: "Welcome to the turtlbot lab inside of REPF B4."
+
+  - name: "Robotics Computer 8"
+    x: 15
+    y: 15
+    yaw: 1.57
+    priority: 2
+    narration: "This is the robotics computer 8, which is used for running student robotics projects."

@@ -1,0 +1,40 @@
+# Tour stops for the Gazebo warehouse world.
+# Same format stop_manager reads. Positions are open floor near the shelves;
+# adjust them if Nav2 rejects a goal as inside an obstacle.
+stops:
+  - name: "Welcome desk"
+    x: 2.6
+    y: 3.0
+    yaw: 1.57
+    priority: 3
+    stop_time_seconds: 8.0
+    narration: "Welcome to the TurtleBot warehouse tour. You may follow me."
+    order: "first"
+    tag_id: -1
+  - name: "Main aisle"
+    x: 1.4
+    y: 13.6
+    yaw: 1.57
+    priority: 2
+    stop_time_seconds: 8.0
+    narration: "This aisle holds the tallest shelving in the building."
+    order: ""
+    tag_id: -1
+  - name: "Loading dock"
+    x: 10.2
+    y: 1.4
+    yaw: 0.0
+    priority: 1
+    stop_time_seconds: 8.0
+    narration: "Deliveries arrive here and are sorted onto the shelves."
+    order: ""
+    tag_id: -1
+  - name: "Storage row"
+    x: 2.2
+    y: -12.6
+    yaw: 0.0
+    priority: 2
+    stop_time_seconds: 8.0
+    narration: "The last stop: long-term storage. Thanks for touring with us."
+    order: "last"
+    tag_id: -1

@@ -27,6 +27,7 @@ setup(
     entry_points={
         'console_scripts': [
             'stop_manager = tour_guide_shared.stop_manager:main',
+            'sim_battery = tour_guide_shared.sim_battery:main',
         ],
     },
 )

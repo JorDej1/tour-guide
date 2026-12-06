@@ -10,7 +10,7 @@
     reserve_pct: 20.0
     time_budget_s: 0.0
     replan_margin_pct: 3.0
-    battery_topic: /battery_state
+    battery_topic: /sim_battery_state
     set_initial_pose: true        # the tour starts with the robot on its dock
     dock_x: 0.0                   # robot pose when docked: the map origin in the warehouse world
     dock_y: 0.0

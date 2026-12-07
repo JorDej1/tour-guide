@@ -44,6 +44,13 @@ def generate_launch_description():
             parameters=[{'stops_file': stops_file, 'use_sim_time': True}],
         ),
         Node(
+            package='tour_guide_shared',
+            executable='sim_battery',
+            name='sim_battery',
+            output='screen',
+            parameters=[{'use_sim_time': True}],
+        ),
+        Node(
             package='tour_guide',
             executable='tour_executive',
             name='tour_executive',

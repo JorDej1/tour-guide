@@ -1,4 +1,4 @@
-"""Load and validate tour stops from YAML."""
+"Load and validate tour stops from YAML."
 
 import math
 import yaml
@@ -14,7 +14,7 @@ _ALLOWED_FIELDS = set(_REQUIRED_FIELDS) | set(_OPTIONAL_DEFAULTS)
 
 
 def load_stops(stops_file):
-    """Read and validate stop entries from a YAML file."""
+    "Read and validate stop entries from a YAML file."
     try:
         with open(stops_file, encoding='utf-8') as yaml_file:
             data = yaml.safe_load(yaml_file)

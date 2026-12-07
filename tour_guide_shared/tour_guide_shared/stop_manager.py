@@ -1,4 +1,4 @@
-"""Publish the configured tour stops for other ROS nodes."""
+"Publish the configured tour stops for other ROS nodes."
 
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from tour_guide_shared.stop_manager_config import load_stops
 
 
 class StopManager(Node):
-    """Load stops from YAML and publish the complete stop list."""
+    "Load stops from YAML and publish the complete stop list."
 
     def __init__(self):
         super().__init__('stop_manager')
@@ -53,7 +53,7 @@ class StopManager(Node):
 
 
 def main(args=None):
-    """Run the stop manager node."""
+    "Run the stop manager node."
     rclpy.init(args=args)
     node = StopManager()
     try:

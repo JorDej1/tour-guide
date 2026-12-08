@@ -51,6 +51,23 @@ def generate_launch_description():
             parameters=[{'use_sim_time': True}],
         ),
         Node(
+            package='tour_guide_shared',
+            executable='energy_model',
+            name='energy_model',
+            output='screen',
+            parameters=[{
+                'use_sim_time': True,
+                'battery_topic': '/sim_battery_state',
+            }],
+        ),
+        Node(
+            package='tour_guide_shared',
+            executable='tour_planner',
+            name='tour_planner',
+            output='screen',
+            parameters=[LaunchConfiguration('params_file')],
+        ),
+        Node(
             package='tour_guide',
             executable='tour_executive',
             name='tour_executive',

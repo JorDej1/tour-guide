@@ -1,0 +1,4 @@
+# Demo defaults only; replace with rates calibrated from robot battery logs.
+# Units are battery percentage points (0-100 scale) per meter and per second.
+alpha_pct_per_m: 2.0
+beta_pct_per_s: 0.1

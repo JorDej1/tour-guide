@@ -11,42 +11,42 @@ stops:
   - name: "Lab entrance"
     x: -7.69
     y: -6.91
-    yaw: 1.57
+    yaw: -1.079
     priority: 3
     narration: "Welcome to the turtlebot lab inside of REPF B4."
 
   - name: "Robotics Computer Back Right Corner"
     x: -13.53
     y: 9.96
-    yaw: 1.57
+    yaw: 1.741
     priority: 2
-    narration: "This is the robotics computer x, which is used for running student robotics projects."
+    narration: "This is the robotics computer 10, which is used for running student robotics projects."
 
   - name: "Robotics Computer Back Left Corner"
     x: -15.94
     y: 6.13
-    yaw: 1.57
+    yaw: 2.24
     priority: 1
     narration: "This is the robotics computer x, which is used for running student robotics projects."
 
-  - name: "Robotics Computer Middle"
+  - name: "Central Pillar"
     x: -13.6
     y: 0.596
-    yaw: 1.57
+    yaw: -2.8
     priority: 0
-    narration: "This is the robotics computer x, which is used for running student robotics projects."
+    narration: "This is the central pillar of the lab, which supports the structure of the roof above your head."
 
-  - name: "Robotics Computer Back Left Corner"
+  - name: "Robotics Computer Cluster"
     x: -9.92
     y: -5.97
-    yaw: 1.57
+    yaw: -1.285
     priority: 1
     narration: "This is the robotics computer x, which is used for running student robotics projects."
 
   - name: "Testing City"
     x: -16.03
     y: 3.41
-    yaw: 1.57
+    yaw: 2.63
     priority: 2
     narration: "This is the city that is used for testing the robots in a simulated environment.
      It has roads, buildings, and other obstacles to test the robots' navigation and recognition capabilities."

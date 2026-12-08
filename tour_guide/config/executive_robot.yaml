@@ -8,11 +8,14 @@
     use_planner: true             # falls back to file order if the planner is not running
     plan_service: /tour_planner/plan_tour
     planner_wait_s: 5.0
+    planner_call_timeout_s: 120.0
     budget_type: battery          # none | battery | time
     reserve_pct: 20.0
     time_budget_s: 0.0
     replan_margin_pct: 3.0
     battery_topic: /battery_state
+    use_sim_battery: false        # enable only for a supervised short demo
+    sim_battery_topic: /sim_battery_state
     set_initial_pose: true        # the tour starts with the robot on its dock
     dock_x: 0.0                   # MEASURE
     dock_y: 0.0                   # MEASURE

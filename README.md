@@ -44,3 +44,49 @@ ros2 run tour_guide_shared stop_manager --ros-args -p stops_file:=/path/to/stops
 
 The stop-list publisher uses transient-local durability so subscribers can
 receive the latest list even if they start after the manager.
+
+### Estimate energy cost
+
+The energy model serves `/estimate_cost` and logs battery/odometry samples to
+`~/.ros/tour_guide/energy_samples.csv`. The packaged
+`tour_guide_shared/config/energy_rates.yaml` values are demo defaults, not
+calibrated TurtleBot measurements. Rates and estimates use battery percentage
+points (0-100 scale); calibrate these values before relying on them for a real
+robot.
+
+Run the node directly:
+
+```bash
+ros2 run tour_guide_shared energy_model
+```
+
+In simulation, subscribe to the simulated battery topic:
+
+```bash
+ros2 run tour_guide_shared energy_model --ros-args -p battery_topic:=/sim_battery_state -p use_sim_time:=true
+```
+
+Request a cost estimate:
+
+```bash
+ros2 service call /estimate_cost tour_guide_interfaces/srv/EstimateCost "{distance_m: 3.0, duration_s: 20.0}"
+```
+
+The simulation and robot tour launch files start the energy model
+automatically, using `/sim_battery_state` and `/battery_state`, respectively.
+
+For a supervised short demo on the physical robot, opt in to an accelerated
+simulated battery while keeping the real battery as a safety floor:
+
+```bash
+ros2 launch tour_guide tour_robot.launch.py use_sim_battery:=true
+```
+
+The simulated charge starts at 35% by default and drains from odometry and
+elapsed time. The executive uses the lower of real and simulated charge, and
+will not start if either reading is missing. The fake battery does not recharge
+at the dock; reset it between demos with:
+
+```bash
+ros2 service call /sim_battery/reset std_srvs/srv/Trigger "{}"
+```

@@ -26,6 +26,16 @@ A TurtleBot 4 tour guide that visits landmark stops, shows commentary for each s
 | `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map and its Gazebo world, executive configs, `scripts/run_robot_tour.sh` |
 | `p1_reactive` | Reactive behaviors from Projects 1 and 2 |
 
+## Prerequisites
+
+Ubuntu 24.04 with ROS 2 Jazzy, plus the TurtleBot 4 navigation and simulator packages
+(the simulator brings Gazebo Harmonic):
+
+```bash
+sudo apt install ros-jazzy-turtlebot4-navigation ros-jazzy-turtlebot4-simulator ros-jazzy-irobot-create-nodes python3-tk
+source /opt/ros/jazzy/setup.bash   # in every new terminal, or add it to ~/.bashrc
+```
+
 ## Build
 
 ```bash

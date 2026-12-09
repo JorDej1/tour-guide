@@ -65,7 +65,11 @@ class TourExecutive(TurtleBot4Navigator):
         self.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', self._on_pose, 10)
 
         self._current_stop_pub = self.create_publisher(Stop, '/tour/current_stop', latched)
-        self._status_pub = self.create_publisher(String, '/tour/status', latched)
+        # Keep the recent status messages, so a commentary screen that starts a moment late
+        # still gets the plan.
+        history = QoSProfile(depth=50, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                             reliability=ReliabilityPolicy.RELIABLE)
+        self._status_pub = self.create_publisher(String, '/tour/status', history)
         self._plan_client = self.create_client(PlanTour, self._param('plan_service'))
 
     def _declare_parameters(self) -> None:

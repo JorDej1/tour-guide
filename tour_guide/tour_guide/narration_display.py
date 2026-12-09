@@ -34,7 +34,9 @@ class NarrationDisplay(Node):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(Stop, '/tour/current_stop', self._on_stop, latched)
-        self.create_subscription(String, '/tour/status', self._on_status, latched)
+        history = QoSProfile(depth=50, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                             reliability=ReliabilityPolicy.RELIABLE)
+        self.create_subscription(String, '/tour/status', self._on_status, history)  # catch up
         self.create_subscription(BatteryState, self.get_parameter('battery_topic').value,
                                  self._on_battery, qos_profile_sensor_data)
         self._speaker = self._find_speaker() if self.get_parameter('speak').value else None

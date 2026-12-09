@@ -17,9 +17,9 @@
     use_sim_battery: false        # enable only for a supervised short demo
     sim_battery_topic: /sim_battery_state
     set_initial_pose: true        # the tour starts with the robot on its dock
-    dock_x: 0.0                   # MEASURE
-    dock_y: 0.0                   # MEASURE
-    dock_yaw_deg: 0.0             # MEASURE
+    dock_x: -6.39                   # MEASURE
+    dock_y: -2.614                   # MEASURE
+    dock_yaw_deg: 23.6             # MEASURE
     dock_approach_offset_m: 0.6   # approach pose = 0.6 m straight behind the docked pose
     nav_timeout_s: 120.0
     nav_retries: 1

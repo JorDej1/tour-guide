@@ -3,50 +3,57 @@
 #   x: float
 #   y: float
 #   yaw: float,  Robot orientation in radians in relation to the landmarks
-#   priority: int, This is used to determine the order of stops in the tour. Lower numbers are visited first.
+#   priority: int, This is used to determine the order of stops in the tour. Higher numbers are visited first.
 #   narration: string, message to be spoken to tourists at this stop
 
 
 stops:
   - name: "Lab entrance"
-    x: -7.69
-    y: -6.91
-    yaw: -1.079
+    x: -7.59
+    y: -6.54
+    yaw: -1.154
     priority: 3
     narration: "Welcome to the turtlebot lab inside of REPF B4."
 
-  - name: "Robotics Computer Back Right Corner"
-    x: -13.53
-    y: 9.96
-    yaw: 1.741
-    priority: 2
+  - name: "Robotics Computer Cluster"
+    x: -13.1
+    y: 8.5
+    yaw: 1.571
+    priority: 3
+    narration: "Over here is a cluster of robotics computers, perfect for group projects."
+
+  - name: "Robotics Computer 10"
+    x: -16.406
+    y: 7.7
+    yaw: -2.692
+    priority: 1
     narration: "This is the robotics computer 10, which is used for running student robotics projects."
 
-  - name: "Robotics Computer Back Left Corner"
-    x: -15.94
-    y: 6.13
-    yaw: 2.24
-    priority: 1
-    narration: "This is the robotics computer x, which is used for running student robotics projects."
-
   - name: "Central Pillar"
-    x: -13.6
-    y: 0.596
-    yaw: -2.8
-    priority: 0
+    x: -12.89
+    y: 0.804
+    yaw: -2.785
+    priority: 1
     narration: "This is the central pillar of the lab, which supports the structure of the roof above your head."
 
-  - name: "Robotics Computer Cluster"
-    x: -9.92
-    y: -5.97
-    yaw: -1.285
-    priority: 1
-    narration: "This is the robotics computer x, which is used for running student robotics projects."
+  - name: "TurtleBot Nesting Site"
+    x: -9.51
+    y: 1.939
+    yaw: 0.467
+    priority: 2
+    narration: "This is the TurtleBot nesting site, where the robots sleep when not in use."
 
   - name: "Testing City"
-    x: -16.03
-    y: 3.41
-    yaw: 2.63
-    priority: 2
-    narration: "This is the city that is used for testing the robots in a simulated environment.
+    x: -15.27
+    y: 3.443
+    yaw: -2.692
+    priority: 3
+    narration: "Across this wall is the city that is used for testing the robots in a simulated environment.
      It has roads, buildings, and other obstacles to test the robots' navigation and recognition capabilities."
+
+  - name: "WhiteBoards"
+    x: -11.94
+    y: 6.618
+    yaw: 0.467
+    priority: 2
+    narration: "These are the whiteboards that are used for brainstorming and planning robotics projects."

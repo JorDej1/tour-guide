@@ -4,6 +4,7 @@ string budget_type      # "none", "battery", or "time"
 float64 battery_pct
 float64 reserve_pct
 float64 time_budget_s
+string[] exclude        # stops to leave out (already visited or given up on)
 ---
 bool success
 Stop[] ordered_stops

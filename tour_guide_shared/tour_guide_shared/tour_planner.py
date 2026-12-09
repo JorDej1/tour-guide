@@ -10,6 +10,7 @@ from nav2_msgs.action import ComputePathToPose
 from nav_msgs.msg import Path as NavPath
 import rclpy
 from rclpy.action import ActionClient
+from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import BatteryState
@@ -67,11 +68,14 @@ class TourPlanner(Node):
             PoseWithCovarianceStamped, self.get_parameter('pose_topic').value,
             self._on_pose, 10)
 
+        client_group = ReentrantCallbackGroup()
         self._path_client = ActionClient(
             self, ComputePathToPose,
-            self.get_parameter('path_action').value)
+            self.get_parameter('path_action').value,
+            callback_group=client_group)
         self._cost_client = self.create_client(
-            EstimateCost, self.get_parameter('estimate_cost_service').value)
+            EstimateCost, self.get_parameter('estimate_cost_service').value,
+            callback_group=client_group)
         self.create_service(
             PlanTour, self.get_parameter('plan_service').value,
             self._on_plan_tour)
@@ -111,7 +115,15 @@ class TourPlanner(Node):
     async def _on_plan_tour(self, request, response):
         """Build a cost matrix, select the route, and fill the service response."""
         try:
-            stops = tuple(self._stops)
+            # On a replan the executive leaves out the stops it has already done.
+            excluded = set(request.exclude)
+            stops = tuple(stop for stop in self._stops if stop.name not in excluded)
+            if self._stops and not stops:
+                response.success = True  # nothing left to visit: straight back to the dock
+                response.ordered_stops = []
+                response.skipped = []
+                response.predicted_cost = 0.0
+                return response
             self._validate_request(request, stops)
             await self._wait_for_dependencies()
             plan = await self._create_plan(request, stops)
@@ -240,7 +252,14 @@ class TourPlanner(Node):
     async def _leg_cost(
             self, start: PoseStamped, goal: PoseStamped,
             destination_dwell_s: float, budget_type: str) -> LegCost:
-        distance_m = await self._path_distance(start, goal)
+        try:
+            distance_m = await self._path_distance(start, goal)
+        except RuntimeError as exc:
+            # One leg Nav2 cannot plan (say, someone standing on a stop) should not sink
+            # the whole tour: estimate it as a straight line with some detour.
+            a, b = start.pose.position, goal.pose.position
+            distance_m = 1.3 * math.hypot(b.x - a.x, b.y - a.y)
+            self.get_logger().warning(f'{exc} Estimating that leg as {distance_m:.1f} m.')
         duration_s = distance_m / self._nominal_speed_mps + destination_dwell_s
 
         estimate_request = EstimateCost.Request(

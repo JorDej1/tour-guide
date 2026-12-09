@@ -1,0 +1,6 @@
+# Energy model rates for the live demo and the simulated B4 (percentage points of battery).
+# The demo's simulated battery drains at these same rates (sim_drain_per_meter 0.006,
+# sim_drain_per_second 0.001), so a full B4 tour fits in one charge with room to spare.
+# Not the real robot's rates: calibrate those from energy_model's battery log.
+alpha_pct_per_m: 0.6
+beta_pct_per_s: 0.1

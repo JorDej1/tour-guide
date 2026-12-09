@@ -13,6 +13,7 @@ stops:
     y: -6.54
     yaw: -1.154
     priority: 3
+    stop_time_seconds: 10.0
     narration: "Welcome to the turtlebot lab inside of REPF B4."
 
   - name: "Robotics Computer Cluster"
@@ -20,6 +21,7 @@ stops:
     y: 8.5
     yaw: 1.571
     priority: 3
+    stop_time_seconds: 10.0
     narration: "Over here is a cluster of robotics computers, perfect for group projects."
 
   - name: "Robotics Computer 10"
@@ -27,6 +29,7 @@ stops:
     y: 7.7
     yaw: -2.692
     priority: 1
+    stop_time_seconds: 10.0
     narration: "This is the robotics computer 10, which is used for running student robotics projects."
 
   - name: "Central Pillar"
@@ -34,6 +37,7 @@ stops:
     y: 0.804
     yaw: -2.785
     priority: 1
+    stop_time_seconds: 10.0
     narration: "This is the central pillar of the lab, which supports the structure of the roof above your head."
 
   - name: "TurtleBot Nesting Site"
@@ -41,6 +45,7 @@ stops:
     y: 1.939
     yaw: 0.467
     priority: 2
+    stop_time_seconds: 10.0
     narration: "This is the TurtleBot nesting site, where the robots sleep when not in use."
 
   - name: "Testing City"
@@ -48,6 +53,7 @@ stops:
     y: 3.443
     yaw: -2.692
     priority: 3
+    stop_time_seconds: 10.0
     narration: "Across this wall is the city that is used for testing the robots in a simulated environment.
      It has roads, buildings, and other obstacles to test the robots' navigation and recognition capabilities."
 
@@ -56,4 +62,5 @@ stops:
     y: 6.618
     yaw: 0.467
     priority: 2
+    stop_time_seconds: 10.0
     narration: "These are the whiteboards that are used for brainstorming and planning robotics projects."

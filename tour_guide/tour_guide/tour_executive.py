@@ -8,7 +8,7 @@ from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_simple_commander.robot_navigator import TaskResult
 import rclpy
 from rclpy.executors import ExternalShutdownException
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import String
 from tour_guide.tour_logic import (
@@ -54,12 +54,14 @@ class TourExecutive(TurtleBot4Navigator):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(StopArray, '/tour/stops', self._on_stops, latched)
+        # Sensor-data (best effort) QoS: the Create 3 publishes its battery best effort, and a
+        # reliable subscription would never receive it. Best effort also hears reliable ones.
         self.create_subscription(BatteryState, self._param('battery_topic'),
-                                 self._on_battery, 10)
+                                 self._on_battery, qos_profile_sensor_data)
         if self._param('use_sim_battery'):
             self.create_subscription(
                 BatteryState, self._param('sim_battery_topic'),
-                self._on_sim_battery, 10)
+                self._on_sim_battery, qos_profile_sensor_data)
         self.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', self._on_pose, 10)
 
         self._current_stop_pub = self.create_publisher(Stop, '/tour/current_stop', latched)
@@ -81,6 +83,7 @@ class TourExecutive(TurtleBot4Navigator):
             'battery_topic': '/battery_state',
             'use_sim_battery': False,
             'sim_battery_topic': '/sim_battery_state',
+            'battery_wait_s': 15.0,           # the Create 3 publishes its battery about every 10 s
             'set_initial_pose': True,         # the tour starts with the robot on its dock
             'dock_x': 0.0,                    # robot pose when docked
             'dock_y': 0.0,
@@ -149,7 +152,9 @@ class TourExecutive(TurtleBot4Navigator):
             self._report(f'battery at {self._battery_pct:.0f} %, at or below the {reserve:.0f} % '
                          'reserve: not starting a tour')
             return
-        plan, predicted, skipped = self._request_plan()
+        # Plan from the dock approach pose: the map shows the dock itself as an obstacle,
+        # and Nav2 cannot plan a path that starts inside one.
+        plan, predicted, skipped = self._request_plan(start=self._approach_xy())
         self._sequencer.start(plan, predicted, self._battery_pct, skipped)
         self._report(f'tour plan: {" -> ".join(plan) or "(no stops)"}'
                      + (f', skipping {", ".join(skipped)}' if skipped else ''))
@@ -205,9 +210,9 @@ class TourExecutive(TurtleBot4Navigator):
         self.get_logger().info(f'/tour/stops is silent; loaded {len(stops)} stops from {path}')
         return bool(stops)
 
-    def _wait_for_battery(self, timeout_s: float = 3.0) -> bool:
-        """Give the battery topic a second so the plan starts from a legit reading."""
-        deadline = time.monotonic() + timeout_s
+    def _wait_for_battery(self) -> bool:
+        """Wait for a first battery reading so the plan starts from a legit value."""
+        deadline = time.monotonic() + self._param('battery_wait_s')
         while self._primary_battery_pct is None and time.monotonic() < deadline:
             rclpy.spin_once(self, timeout_sec=0.1)
         while (self._param('use_sim_battery')
@@ -234,7 +239,8 @@ class TourExecutive(TurtleBot4Navigator):
         self._report(f'battery at {self._battery_pct:.0f} %')
         return True
 
-    def _request_plan(self) -> Tuple[List[str], Optional[float], List[str]]:
+    def _request_plan(self, start: Optional[Tuple[float, float]] = None
+                      ) -> Tuple[List[str], Optional[float], List[str]]:
         """
         Ask tour_planner for an ordered plan; fall back to the file order.
 
@@ -244,13 +250,14 @@ class TourExecutive(TurtleBot4Navigator):
         """
         if self._param('use_planner') and self._plan_client.wait_for_service(
                 timeout_sec=self._param('planner_wait_s')):
-            start_x, start_y = self._robot_xy or self._dock_pose()[:2]
+            start_x, start_y = start or self._robot_xy or self._approach_xy()
             request = PlanTour.Request(
                 start_x=float(start_x), start_y=float(start_y),
                 budget_type=self._param('budget_type'),
                 battery_pct=float(self._battery_pct if self._battery_pct is not None else 100.0),
                 reserve_pct=float(self._param('reserve_pct')),
-                time_budget_s=float(self._param('time_budget_s')))
+                time_budget_s=float(self._param('time_budget_s')),
+                exclude=self._sequencer.visited + self._sequencer.failed)
             future = self._plan_client.call_async(request)
             rclpy.spin_until_future_complete(
                 self, future, timeout_sec=self._param('planner_call_timeout_s'))
@@ -341,11 +348,8 @@ class TourExecutive(TurtleBot4Navigator):
             self.get_logger().error('Nav2 is down: cannot drive back to the dock')
             return
         self._report('returning to dock')
-        dock_x, dock_y, dock_yaw = self._dock_pose()
-        offset = self._param('dock_approach_offset_m')
-        # The docked robot faces the dock, so the approach pose is straight behind it.
-        reached = self._drive_to('dock approach', dock_x - offset * math.cos(dock_yaw),
-                                 dock_y - offset * math.sin(dock_yaw), dock_yaw)
+        approach_x, approach_y = self._approach_xy()
+        reached = self._drive_to('dock approach', approach_x, approach_y, self._dock_pose()[2])
         if not reached:
             self.get_logger().error('could not reach the dock approach pose; not docking')
             return
@@ -362,6 +366,12 @@ class TourExecutive(TurtleBot4Navigator):
         """Return the docked robot pose from parameters."""
         return (self._param('dock_x'), self._param('dock_y'),
                 math.radians(self._param('dock_yaw_deg')))
+
+    def _approach_xy(self) -> Tuple[float, float]:
+        """Return where the robot lines up before docking: straight behind the docked pose."""
+        dock_x, dock_y, dock_yaw = self._dock_pose()  # the docked robot faces the dock
+        offset = self._param('dock_approach_offset_m')
+        return (dock_x - offset * math.cos(dock_yaw), dock_y - offset * math.sin(dock_yaw))
 
     def _make_pose(self, x: float, y: float, yaw: float, stamp_now: bool = False) -> PoseStamped:
         """Build a map-frame pose; yaw in radians."""

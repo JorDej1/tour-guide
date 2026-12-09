@@ -117,7 +117,17 @@ ros2 launch tour_guide tour_b4_sim.launch.py
 Start the third terminal while Nav2 is still waiting for the map frame. The robot undocks,
 plans all 7 stops (about 52 % predicted battery), visits them and docks; the commentary screen
 opens with it. `sim_battery_start:=0.5` shows a shortened tour, and `sim_drain_per_meter:=0.010`
-a battery that drains faster than predicted. If the B4 map changes, regenerate the world
+a battery that drains faster than predicted.
+
+To rehearse the live-demo script itself, let Gazebo stand in for the robot and run the demo
+command with `use_sim_time:=true` added:
+
+```bash
+ros2 launch tour_guide b4_sim.launch.py localization:=false
+bash ~/tour_ws/src/tour-guide/tour_guide/scripts/run_robot_tour.sh use_sim_time:=true use_sim_battery:=true sim_battery_start_percentage:=1.0
+```
+
+If the B4 map changes, regenerate the world
 (from the repository root):
 
 ```bash

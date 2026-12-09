@@ -3,7 +3,6 @@
 # "Publish Point" shows map coordinates; dock_yaw_deg is the way the docked robot faces).
 /**:
   ros__parameters:
-    use_sim_time: false
     stops_wait_s: 5.0             # wait this long for stop_manager before using stops_file
     use_planner: true             # falls back to file order if the planner is not running
     plan_service: /tour_planner/plan_tour

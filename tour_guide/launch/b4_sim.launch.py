@@ -7,6 +7,7 @@ with localization:=true. Run, each in its own terminal:
     ros2 launch tour_guide b4_sim.launch.py
     ros2 launch turtlebot4_navigation nav2.launch.py use_sim_time:=true
     ros2 launch tour_guide tour_b4_sim.launch.py
+With localization:=false it stands in for the robot alone, for rehearsing run_robot_tour.sh.
 The world (worlds/repf_b4.sdf) is generated from the map by scripts/make_world_from_map.py.
 """
 
@@ -59,7 +60,7 @@ def generate_launch_description():
         launch_arguments=[
             ('namespace', ''),
             ('rviz', LaunchConfiguration('rviz')),
-            ('localization', 'true'),
+            ('localization', LaunchConfiguration('localization')),
             ('model', LaunchConfiguration('model')),
             ('x', str(DOCK_X)), ('y', str(DOCK_Y)), ('z', '0.0'),
             ('yaw', str(math.radians(DOCK_YAW_DEG)))],
@@ -67,6 +68,8 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('rviz', default_value='false', description='open RViz'),
+        DeclareLaunchArgument('localization', default_value='true',
+                              description='run localization on the B4 map'),
         DeclareLaunchArgument('model', default_value='standard',
                               choices=['standard', 'lite'], description='TurtleBot 4 model'),
         # The TurtleBot 4 bridges read these launch configurations further down.

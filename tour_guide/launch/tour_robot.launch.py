@@ -12,7 +12,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PythonExpression
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetParameter
 from launch_ros.parameter_descriptions import ParameterValue
 
 
@@ -54,6 +54,10 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'display_fullscreen', default_value='false',
             description='show the commentary screen full screen (Esc leaves full screen)'),
+        DeclareLaunchArgument(
+            'use_sim_time', default_value='false',
+            description="use Gazebo's clock (rehearsal against b4_sim.launch.py only)"),
+        SetParameter(name='use_sim_time', value=LaunchConfiguration('use_sim_time')),
         Node(
             package='tour_guide_shared',
             executable='stop_manager',

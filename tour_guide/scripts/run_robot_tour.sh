@@ -8,6 +8,8 @@
 #
 # Usage:  run_robot_tour.sh [tour_robot.launch.py arguments]
 #   e.g.  run_robot_tour.sh use_sim_battery:=true sim_battery_start_percentage:=0.6
+# Rehearsal without the robot: start `ros2 launch tour_guide b4_sim.launch.py localization:=false`
+# first, and add use_sim_time:=true here.
 # Ctrl+C stops everything; after the tour it keeps running (screen up) until Ctrl+C.
 # Logs go to ~/tour_logs/<date-time>/.
 set -u
@@ -32,6 +34,8 @@ mkdir -p "$LOGDIR"
 LOC_LOG="$LOGDIR/localization.log" NAV_LOG="$LOGDIR/nav2.log" TOUR_LOG="$LOGDIR/tour.log"
 LOC="" NAV="" TOUR=""
 MAP="$(ros2 pkg prefix tour_guide)/share/tour_guide/maps/REPF_B4.yaml"
+SIM_TIME=false
+for arg in "$@"; do [ "$arg" = "use_sim_time:=true" ] && SIM_TIME=true; done
 
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
@@ -82,14 +86,14 @@ say "robot found; real battery at $(awk -v b="$battery" 'BEGIN { printf "%.0f", 
 
 say "starting localization on the B4 map (log: $LOC_LOG)"
 setsid ros2 launch turtlebot4_navigation localization.launch.py map:="$MAP" \
-    > "$LOC_LOG" 2>&1 < /dev/null &
+    use_sim_time:="$SIM_TIME" > "$LOC_LOG" 2>&1 < /dev/null &
 LOC=$!
 if ! wait_for "$LOC_LOG" "Managed nodes are active" $LOCALIZATION_TIMEOUT "$LOC"; then
     say "localization did not start; see $LOC_LOG"; stop_all; exit 1
 fi
 
 say "starting Nav2 and the tour nodes"
-setsid ros2 launch turtlebot4_navigation nav2.launch.py > "$NAV_LOG" 2>&1 < /dev/null &
+setsid ros2 launch turtlebot4_navigation nav2.launch.py use_sim_time:="$SIM_TIME" > "$NAV_LOG" 2>&1 < /dev/null &
 NAV=$!
 sleep 5
 setsid ros2 launch tour_guide tour_robot.launch.py "$@" > "$TOUR_LOG" 2>&1 < /dev/null &

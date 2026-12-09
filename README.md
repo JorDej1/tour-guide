@@ -26,6 +26,16 @@ A TurtleBot 4 tour guide that visits landmark stops, shows commentary for each s
 | `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map and its Gazebo world, executive configs, `scripts/run_robot_tour.sh` |
 | `p1_reactive` | Reactive behaviors from Projects 1 and 2 |
 
+## Prerequisites
+
+Ubuntu 24.04 with ROS 2 Jazzy, plus the TurtleBot 4 navigation and simulator packages
+(the simulator brings Gazebo Harmonic):
+
+```bash
+sudo apt install ros-jazzy-turtlebot4-navigation ros-jazzy-turtlebot4-simulator ros-jazzy-irobot-create-nodes python3-tk
+source /opt/ros/jazzy/setup.bash   # in every new terminal, or add it to ~/.bashrc
+```
+
 ## Build
 
 ```bash
@@ -107,7 +117,17 @@ ros2 launch tour_guide tour_b4_sim.launch.py
 Start the third terminal while Nav2 is still waiting for the map frame. The robot undocks,
 plans all 7 stops (about 52 % predicted battery), visits them and docks; the commentary screen
 opens with it. `sim_battery_start:=0.5` shows a shortened tour, and `sim_drain_per_meter:=0.010`
-a battery that drains faster than predicted. If the B4 map changes, regenerate the world
+a battery that drains faster than predicted.
+
+To rehearse the live-demo script itself, let Gazebo stand in for the robot and run the demo
+command with `use_sim_time:=true` added:
+
+```bash
+ros2 launch tour_guide b4_sim.launch.py localization:=false
+bash ~/tour_ws/src/tour-guide/tour_guide/scripts/run_robot_tour.sh use_sim_time:=true use_sim_battery:=true sim_battery_start_percentage:=1.0
+```
+
+If the B4 map changes, regenerate the world
 (from the repository root):
 
 ```bash

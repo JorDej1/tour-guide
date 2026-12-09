@@ -23,7 +23,7 @@ A TurtleBot 4 tour guide that visits landmark stops, shows commentary for each s
 | --- | --- |
 | `tour_guide_interfaces` | Messages and services: `Stop`, `StopArray`, `EstimateCost`, `PlanTour` |
 | `tour_guide_shared` | `stop_manager`, `energy_model`, `tour_planner`, `sim_battery`; the B4 stops (`config/stops.yaml`) |
-| `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map, executive configs, `scripts/run_robot_tour.sh` |
+| `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map and its Gazebo world, executive configs, `scripts/run_robot_tour.sh` |
 | `p1_reactive` | Reactive behaviors from Projects 1 and 2 |
 
 ## Build
@@ -91,6 +91,29 @@ the robot's initial pose. The simulated battery drains 2 %/m and 0.1 %/s by defa
 it with `sim_battery_start`, `sim_drain_per_meter` and `sim_drain_per_second`. Set
 `use_planner: false` in `tour_guide/config/executive_sim.yaml` to visit the stops in file
 order instead (the baseline in our experiments).
+
+## Simulation of REPF B4 (Gazebo)
+
+A rehearsal of the live demo without the robot: `worlds/repf_b4.sdf` is a Gazebo world built
+from the B4 map (walls and desks as blocks), so localization runs on the real B4 map and the
+robot uses the real B4 stops and dock pose. Each in its own terminal:
+
+```bash
+ros2 launch tour_guide b4_sim.launch.py
+ros2 launch turtlebot4_navigation nav2.launch.py use_sim_time:=true
+ros2 launch tour_guide tour_b4_sim.launch.py
+```
+
+Start the third terminal while Nav2 is still waiting for the map frame. The robot undocks,
+plans all 7 stops (about 52 % predicted battery), visits them and docks; the commentary screen
+opens with it. `sim_battery_start:=0.5` shows a shortened tour, and `sim_drain_per_meter:=0.010`
+a battery that drains faster than predicted. If the B4 map changes, regenerate the world
+(from the repository root):
+
+```bash
+python3 tour_guide/scripts/make_world_from_map.py tour_guide/maps/REPF_B4.yaml \
+    tour_guide/worlds/repf_b4.sdf --world-name repf_b4 --clear -6.39 -2.614 23.6
+```
 
 ## Configuration
 

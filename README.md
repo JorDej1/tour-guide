@@ -6,14 +6,25 @@ A TurtleBot 4 tour guide that visits landmark stops, shows commentary for each s
 
 **Paradigm:** hybrid deliberative/reactive, organized as a three-tiered (3T) architecture.
 
+## How it works
+
+| Layer | Node | Job |
+| --- | --- | --- |
+| Planning | `stop_manager` | Loads the stops from YAML and publishes them on `/tour/stops` |
+| Planning | `energy_model` | Predicts battery use of a leg: `alpha * distance + beta * time` (`/estimate_cost`) |
+| Planning | `tour_planner` | Measures every leg with Nav2's planner, prices it with the energy model, and picks the highest-priority set of stops (and their order) that fits in *battery − reserve*, ending at the dock (`/tour_planner/plan_tour`) |
+| Executive | `tour_executive` | Undocks, drives to each planned stop with Nav2, presents it, checks the battery after every stop (replans if it is draining faster than predicted, heads home at the reserve), then docks |
+| Executive | `narration_display` | Commentary screen: current stop, narration, plan and battery, from `/tour/current_stop` and `/tour/status` |
+| Behavioral | Nav2 + Create 3 | Path following, obstacle avoidance (controller and collision monitor), docking |
+
 ## Packages
 
-| Package | Layer | Contents |
-| --- | --- | --- |
-| `tour_guide_interfaces` | — | Custom messages and services (`Stop`, `StopArray`, `EstimateCost`, `PlanTour`) |
-| `tour_guide_shared` | Planning | Reusable nodes: `stop_manager`, `energy_model`, `tour_planner`, `sim_battery` |
-| `tour_guide` | Executive | `tour_executive`, `narration_display`, launch files, Gazebo world, `stops.yaml` |
-| `p1_reactive` | Behavioral | Safety behaviors and arbiter from Projects 1 and 2 |
+| Package | Contents |
+| --- | --- |
+| `tour_guide_interfaces` | Messages and services: `Stop`, `StopArray`, `EstimateCost`, `PlanTour` |
+| `tour_guide_shared` | `stop_manager`, `energy_model`, `tour_planner`, `sim_battery`; the B4 stops (`config/stops.yaml`) |
+| `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map, executive configs, `scripts/run_robot_tour.sh` |
+| `p1_reactive` | Reactive behaviors from Projects 1 and 2 |
 
 ## Build
 
@@ -25,68 +36,111 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-## Run
+The commentary screen opens a window if Tk is installed (`sudo apt install python3-tk`);
+without it, it draws the same screen in the terminal.
 
-### Publish the configured tour stops
+## Live demo on the TurtleBot 4 (REPF B4)
 
-The stop manager loads the packaged sample `stops.yaml` by default and
-publishes the complete list on `/tour/stops`:
+Before starting: the robot is on its dock and powered up, and the laptop is on the robot's
+network with the same `ROS_DOMAIN_ID` (as in Project 2).
+
+One command starts localization on the B4 map, then Nav2, then the tour nodes and the
+commentary screen, and prints the tour's progress:
 
 ```bash
-ros2 run tour_guide_shared stop_manager
+bash ~/tour_ws/src/tour-guide/tour_guide/scripts/run_robot_tour.sh use_sim_battery:=true sim_battery_start_percentage:=1.0
 ```
 
-To use a different tour file, set the `stops_file` parameter:
+After the tour the screen stays up; press Ctrl+C to shut everything down. Ctrl+C during a
+tour stops the robot where it is. Logs go to `~/tour_logs/<date-time>/`.
+
+The demo uses a simulated battery so a five-minute tour can show battery decisions. The
+executive acts on the lower of the real and simulated charge, so the real battery is still
+a safety floor. The simulated battery drains at the demo rates in
+`tour_guide/config/energy_rates_demo.yaml` (0.6 %/m, 0.1 %/s), which the energy model also
+predicts with. Each run of the script starts it fresh.
+
+| Scenario | Arguments | What it shows |
+| --- | --- | --- |
+| Full tour | `use_sim_battery:=true sim_battery_start_percentage:=1.0` | All 7 B4 stops, then docks with about half the charge left |
+| Low battery | `use_sim_battery:=true sim_battery_start_percentage:=0.5` | Plans only the stops it can afford (about 3) and skips the far end of the room |
+| Faster drain than predicted | `use_sim_battery:=true sim_battery_start_percentage:=0.8 sim_drain_per_meter:=0.012` | Battery falls behind the plan, so the executive replans mid-tour and drops stops |
+
+To start the pieces by hand instead, use three terminals:
+
+```bash
+ros2 launch turtlebot4_navigation localization.launch.py map:=$(ros2 pkg prefix tour_guide)/share/tour_guide/maps/REPF_B4.yaml
+ros2 launch turtlebot4_navigation nav2.launch.py
+ros2 launch tour_guide tour_robot.launch.py use_sim_battery:=true
+```
+
+The dock pose (`dock_x`, `dock_y`, `dock_yaw_deg`) and battery settings are in
+`tour_guide/config/executive_robot.yaml`; the stops are in
+`tour_guide_shared/config/stops.yaml`.
+
+## Simulation (Gazebo warehouse)
+
+```bash
+ros2 launch turtlebot4_gz_bringup turtlebot4_gz.launch.py nav2:=false slam:=false localization:=true rviz:=true
+ros2 launch turtlebot4_navigation nav2.launch.py use_sim_time:=true
+ros2 launch tour_guide tour_sim.launch.py use_display:=true
+```
+
+Start the third terminal while Nav2 is still waiting for the map frame; the executive sets
+the robot's initial pose. The simulated battery drains 2 %/m and 0.1 %/s by default; change
+it with `sim_battery_start`, `sim_drain_per_meter` and `sim_drain_per_second`. Set
+`use_planner: false` in `tour_guide/config/executive_sim.yaml` to visit the stops in file
+order instead (the baseline in our experiments).
+
+## Configuration
+
+Executive parameters (`tour_guide/config/executive_*.yaml`):
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `budget_type` | `battery` | `battery`, `time` or `none` (visit every stop) |
+| `reserve_pct` | 20 | Battery kept in reserve: never planned for, and the tour ends early if it is reached |
+| `replan_margin_pct` | 3 | Replan when the battery is this far below the plan's prediction |
+| `dock_x`, `dock_y`, `dock_yaw_deg` | | The docked robot's pose on the map |
+| `battery_topic`, `use_sim_battery` | | Real battery topic; whether to also use `/sim_battery_state` |
+
+Stops file (`stops.yaml`):
+
+```yaml
+stops:
+  - name: "Lab entrance"        # unique
+    x: -7.59                    # map coordinates of where the robot stands
+    y: -6.54
+    yaw: -1.154                 # radians, facing the landmark
+    priority: 3                 # higher = more important to keep when the battery is short
+    stop_time_seconds: 10.0     # how long to stay for the narration (optional)
+    narration: "Welcome to the turtlebot lab inside of REPF B4."
+    order: ""                   # optional: "first" or "last"
+```
+
+## Energy model
+
+The energy model serves `/estimate_cost` and logs battery/odometry samples to
+`~/.ros/tour_guide/energy_samples.csv`. The packaged
+`tour_guide_shared/config/energy_rates.yaml` values match the Gazebo simulated battery and
+are not calibrated TurtleBot measurements; rates and estimates use battery percentage points
+(0-100 scale). Calibrate them from the logged samples before relying on them with the real
+battery.
+
+```bash
+ros2 run tour_guide_shared energy_model --ros-args -p battery_topic:=/sim_battery_state -p use_sim_time:=true
+ros2 service call /estimate_cost tour_guide_interfaces/srv/EstimateCost "{distance_m: 3.0, duration_s: 20.0}"
+```
+
+The stop manager can also be run on its own; it publishes the list with transient-local
+durability, so late subscribers still receive it:
 
 ```bash
 ros2 run tour_guide_shared stop_manager --ros-args -p stops_file:=/path/to/stops.yaml
 ```
 
-The stop-list publisher uses transient-local durability so subscribers can
-receive the latest list even if they start after the manager.
-
-### Estimate energy cost
-
-The energy model serves `/estimate_cost` and logs battery/odometry samples to
-`~/.ros/tour_guide/energy_samples.csv`. The packaged
-`tour_guide_shared/config/energy_rates.yaml` values are demo defaults, not
-calibrated TurtleBot measurements. Rates and estimates use battery percentage
-points (0-100 scale); calibrate these values before relying on them for a real
-robot.
-
-Run the node directly:
+## Tests
 
 ```bash
-ros2 run tour_guide_shared energy_model
-```
-
-In simulation, subscribe to the simulated battery topic:
-
-```bash
-ros2 run tour_guide_shared energy_model --ros-args -p battery_topic:=/sim_battery_state -p use_sim_time:=true
-```
-
-Request a cost estimate:
-
-```bash
-ros2 service call /estimate_cost tour_guide_interfaces/srv/EstimateCost "{distance_m: 3.0, duration_s: 20.0}"
-```
-
-The simulation and robot tour launch files start the energy model
-automatically, using `/sim_battery_state` and `/battery_state`, respectively.
-
-For a supervised short demo on the physical robot, opt in to an accelerated
-simulated battery while keeping the real battery as a safety floor:
-
-```bash
-ros2 launch tour_guide tour_robot.launch.py use_sim_battery:=true
-```
-
-The simulated charge starts at 35% by default and drains from odometry and
-elapsed time. The executive uses the lower of real and simulated charge, and
-will not start if either reading is missing. The fake battery does not recharge
-at the dock; reset it between demos with:
-
-```bash
-ros2 service call /sim_battery/reset std_srvs/srv/Trigger "{}"
+cd ~/tour_ws && colcon test --packages-select tour_guide tour_guide_shared && colcon test-result --verbose
 ```

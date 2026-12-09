@@ -8,7 +8,7 @@ from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_simple_commander.robot_navigator import TaskResult
 import rclpy
 from rclpy.executors import ExternalShutdownException
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import String
 from tour_guide.tour_logic import (
@@ -54,12 +54,14 @@ class TourExecutive(TurtleBot4Navigator):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(StopArray, '/tour/stops', self._on_stops, latched)
+        # Sensor-data (best effort) QoS: the Create 3 publishes its battery best effort, and a
+        # reliable subscription would never receive it. Best effort also hears reliable ones.
         self.create_subscription(BatteryState, self._param('battery_topic'),
-                                 self._on_battery, 10)
+                                 self._on_battery, qos_profile_sensor_data)
         if self._param('use_sim_battery'):
             self.create_subscription(
                 BatteryState, self._param('sim_battery_topic'),
-                self._on_sim_battery, 10)
+                self._on_sim_battery, qos_profile_sensor_data)
         self.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', self._on_pose, 10)
 
         self._current_stop_pub = self.create_publisher(Stop, '/tour/current_stop', latched)
@@ -81,6 +83,7 @@ class TourExecutive(TurtleBot4Navigator):
             'battery_topic': '/battery_state',
             'use_sim_battery': False,
             'sim_battery_topic': '/sim_battery_state',
+            'battery_wait_s': 15.0,           # the Create 3 publishes its battery about every 10 s
             'set_initial_pose': True,         # the tour starts with the robot on its dock
             'dock_x': 0.0,                    # robot pose when docked
             'dock_y': 0.0,
@@ -207,9 +210,9 @@ class TourExecutive(TurtleBot4Navigator):
         self.get_logger().info(f'/tour/stops is silent; loaded {len(stops)} stops from {path}')
         return bool(stops)
 
-    def _wait_for_battery(self, timeout_s: float = 3.0) -> bool:
-        """Give the battery topic a second so the plan starts from a legit reading."""
-        deadline = time.monotonic() + timeout_s
+    def _wait_for_battery(self) -> bool:
+        """Wait for a first battery reading so the plan starts from a legit value."""
+        deadline = time.monotonic() + self._param('battery_wait_s')
         while self._primary_battery_pct is None and time.monotonic() < deadline:
             rclpy.spin_once(self, timeout_sec=0.1)
         while (self._param('use_sim_battery')

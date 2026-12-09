@@ -3,7 +3,8 @@
 import pytest
 
 from tour_guide.tour_logic import (
-    Decision, fallback_order, load_stops_yaml, StopSpec, TourSequencer)
+    Decision, conservative_battery_pct, fallback_order, load_stops_yaml,
+    StopSpec, TourSequencer)
 
 
 def write_yaml(tmp_path, text):
@@ -57,6 +58,12 @@ def test_fallback_order_respects_first_and_last():
     stops = [StopSpec('B', 0, 0), StopSpec('End', 0, 0, order='last'),
              StopSpec('C', 0, 0), StopSpec('Start', 0, 0, order='first')]
     assert [s.name for s in fallback_order(stops)] == ['Start', 'B', 'C', 'End']
+
+
+def test_conservative_battery_uses_lowest_available_reading():
+    assert conservative_battery_pct(74.0, 35.0) == 35.0
+    assert conservative_battery_pct(74.0, None) == 74.0
+    assert conservative_battery_pct(None, None) is None
 
 
 def test_sequencer_walks_plan_in_order():

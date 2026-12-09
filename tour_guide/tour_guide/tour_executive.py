@@ -12,7 +12,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import String
 from tour_guide.tour_logic import (
-    Decision, fallback_order, load_stops_yaml, StopSpec, TourSequencer)
+    Decision, conservative_battery_pct, fallback_order, load_stops_yaml,
+    StopSpec, TourSequencer)
 from tour_guide_interfaces.msg import Stop, StopArray
 from tour_guide_interfaces.srv import PlanTour
 from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator
@@ -42,6 +43,8 @@ class TourExecutive(TurtleBot4Navigator):
         self._stop_specs: Dict[str, StopSpec] = {}
         self._stops_from_topic = False
         self._battery_pct: Optional[float] = None
+        self._primary_battery_pct: Optional[float] = None
+        self._sim_battery_pct: Optional[float] = None
         self._robot_xy: Optional[Tuple[float, float]] = None
         self._nav2_down = False
         self._sequencer = TourSequencer(
@@ -53,6 +56,10 @@ class TourExecutive(TurtleBot4Navigator):
         self.create_subscription(StopArray, '/tour/stops', self._on_stops, latched)
         self.create_subscription(BatteryState, self._param('battery_topic'),
                                  self._on_battery, 10)
+        if self._param('use_sim_battery'):
+            self.create_subscription(
+                BatteryState, self._param('sim_battery_topic'),
+                self._on_sim_battery, 10)
         self.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', self._on_pose, 10)
 
         self._current_stop_pub = self.create_publisher(Stop, '/tour/current_stop', latched)
@@ -66,11 +73,14 @@ class TourExecutive(TurtleBot4Navigator):
             'use_planner': True,
             'plan_service': '/tour_planner/plan_tour',
             'planner_wait_s': 5.0,
+            'planner_call_timeout_s': 120.0,
             'budget_type': 'battery',         # 'none', 'battery' or 'time'
             'reserve_pct': 20.0,
             'time_budget_s': 0.0,
             'replan_margin_pct': 3.0,
             'battery_topic': '/battery_state',
+            'use_sim_battery': False,
+            'sim_battery_topic': '/sim_battery_state',
             'set_initial_pose': True,         # the tour starts with the robot on its dock
             'dock_x': 0.0,                    # robot pose when docked
             'dock_y': 0.0,
@@ -91,8 +101,33 @@ class TourExecutive(TurtleBot4Navigator):
         self._stops_from_topic = True
 
     def _on_battery(self, msg: BatteryState) -> None:
-        if not math.isnan(msg.percentage):
-            self._battery_pct = msg.percentage * 100.0  # BatteryState uses 0-1
+        percentage = self._valid_battery_percentage(
+            msg, self._param('battery_topic'))
+        if percentage is not None:
+            self._primary_battery_pct = percentage
+            self._update_battery_pct()
+
+    def _on_sim_battery(self, msg: BatteryState) -> None:
+        percentage = self._valid_battery_percentage(
+            msg, self._param('sim_battery_topic'))
+        if percentage is not None:
+            self._sim_battery_pct = percentage
+            self._update_battery_pct()
+
+    def _valid_battery_percentage(
+            self, msg: BatteryState, topic: str) -> Optional[float]:
+        percentage = msg.percentage
+        if not math.isfinite(percentage) or not 0.0 <= percentage <= 1.0:
+            self.get_logger().warning(
+                f'Ignoring invalid battery percentage on {topic}: {percentage}.')
+            return None
+        return percentage * 100.0
+
+    def _update_battery_pct(self) -> None:
+        readings = [self._primary_battery_pct]
+        if self._param('use_sim_battery'):
+            readings.append(self._sim_battery_pct)
+        self._battery_pct = conservative_battery_pct(*readings)
 
     def _on_pose(self, msg: PoseWithCovarianceStamped) -> None:
         self._robot_xy = (msg.pose.pose.position.x, msg.pose.pose.position.y)
@@ -107,7 +142,8 @@ class TourExecutive(TurtleBot4Navigator):
         self._report('waiting for Nav2')
         self.waitUntilNav2Active()
 
-        self._wait_for_battery()
+        if not self._wait_for_battery():
+            return
         reserve = self._param('reserve_pct')
         if self._battery_pct is not None and self._battery_pct <= reserve:
             self._report(f'battery at {self._battery_pct:.0f} %, at or below the {reserve:.0f} % '
@@ -169,16 +205,34 @@ class TourExecutive(TurtleBot4Navigator):
         self.get_logger().info(f'/tour/stops is silent; loaded {len(stops)} stops from {path}')
         return bool(stops)
 
-    def _wait_for_battery(self, timeout_s: float = 3.0) -> None:
+    def _wait_for_battery(self, timeout_s: float = 3.0) -> bool:
         """Give the battery topic a second so the plan starts from a legit reading."""
         deadline = time.monotonic() + timeout_s
-        while self._battery_pct is None and time.monotonic() < deadline:
+        while self._primary_battery_pct is None and time.monotonic() < deadline:
             rclpy.spin_once(self, timeout_sec=0.1)
-        if self._battery_pct is None:
-            topic = self._param('battery_topic')
-            self.get_logger().warn(f'no messages on {topic}: battery checks are off')
-        else:
-            self._report(f'battery at {self._battery_pct:.0f} %')
+        while (self._param('use_sim_battery')
+               and self._sim_battery_pct is None
+               and time.monotonic() < deadline):
+            rclpy.spin_once(self, timeout_sec=0.1)
+        if self._primary_battery_pct is None:
+            if self._param('use_sim_battery'):
+                self.get_logger().error(
+                    f'no real battery messages on {self._param("battery_topic")}; '
+                    'refusing to start with simulated battery only')
+                return False
+            self.get_logger().warn(
+                f'no messages on {self._param("battery_topic")}: '
+                'battery checks are off')
+            return True
+        if self._param('use_sim_battery') and self._sim_battery_pct is None:
+            self.get_logger().error(
+                f'no simulated battery messages on '
+                f'{self._param("sim_battery_topic")}; refusing to start tour')
+            return False
+
+        self._update_battery_pct()
+        self._report(f'battery at {self._battery_pct:.0f} %')
+        return True
 
     def _request_plan(self) -> Tuple[List[str], Optional[float], List[str]]:
         """
@@ -198,7 +252,8 @@ class TourExecutive(TurtleBot4Navigator):
                 reserve_pct=float(self._param('reserve_pct')),
                 time_budget_s=float(self._param('time_budget_s')))
             future = self._plan_client.call_async(request)
-            rclpy.spin_until_future_complete(self, future, timeout_sec=30.0)
+            rclpy.spin_until_future_complete(
+                self, future, timeout_sec=self._param('planner_call_timeout_s'))
             response = future.result()
             if response is not None and response.success:
                 for stop in response.ordered_stops:

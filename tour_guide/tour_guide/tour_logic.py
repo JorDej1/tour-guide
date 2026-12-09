@@ -48,6 +48,12 @@ def fallback_order(stops: List[StopSpec]) -> List[StopSpec]:
     return firsts + middles + lasts
 
 
+def conservative_battery_pct(*readings: Optional[float]) -> Optional[float]:
+    """Return the lowest available battery reading, preserving a safety floor."""
+    available = [reading for reading in readings if reading is not None]
+    return min(available) if available else None
+
+
 class TourSequencer:
     """
     Tracks progress through a tour plan and decides when to replan or stop.

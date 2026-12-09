@@ -6,6 +6,7 @@
     use_planner: true             # falls back to file order if the planner is not running
     plan_service: /tour_planner/plan_tour
     planner_wait_s: 5.0
+    planner_call_timeout_s: 120.0
     budget_type: battery          # none | battery | time
     reserve_pct: 20.0
     time_budget_s: 0.0

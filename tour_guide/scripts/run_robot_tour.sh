@@ -32,7 +32,9 @@ export PYTHONUNBUFFERED=1
 export FASTDDS_BUILTIN_TRANSPORTS=UDPv4
 mkdir -p "$LOGDIR"
 LOC_LOG="$LOGDIR/localization.log" NAV_LOG="$LOGDIR/nav2.log" TOUR_LOG="$LOGDIR/tour.log"
-LOC="" NAV="" TOUR=""
+LOC="" NAV="" TOUR="" LOCAL_DS=""
+LOCAL_DS_PORT=11888
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MAP="$(ros2 pkg prefix tour_guide)/share/tour_guide/maps/REPF_B4.yaml"
 SIM_TIME=false
 for arg in "$@"; do [ "$arg" = "use_sim_time:=true" ] && SIM_TIME=true; done
@@ -52,7 +54,11 @@ stop_group() {  # Ctrl+C a launch (its own session) and everything it started
     done
 }
 
-stop_all() { stop_group "$TOUR"; stop_group "$NAV"; stop_group "$LOC"; LOC="" NAV="" TOUR=""; }
+stop_all() {
+    stop_group "$TOUR"; stop_group "$NAV"; stop_group "$LOC"
+    [ -z "$LOCAL_DS" ] || kill -TERM -- "-$LOCAL_DS" 2>/dev/null
+    LOC="" NAV="" TOUR="" LOCAL_DS=""
+}
 
 clean_dds() {  # killed processes leave shared-memory files that break ROS discovery
     ros2 daemon stop >/dev/null 2>&1
@@ -72,17 +78,54 @@ wait_for() {  # wait_for <log> <pattern> <timeout_s> <pid>
     return 1
 }
 
+start_local_discovery() {
+    [ -n "${ROS_DISCOVERY_SERVER:-}" ] || return 0
+    case "$ROS_DISCOVERY_SERVER" in *"127.0.0.1:$LOCAL_DS_PORT"*) return 0 ;; esac
+    local entries id=0
+    IFS=';' read -ra entries <<< "$ROS_DISCOVERY_SERVER"
+    while [ "$id" -lt "${#entries[@]}" ] && [ -n "${entries[$id]}" ]; do id=$((id + 1)); done
+    entries[id]="127.0.0.1:$LOCAL_DS_PORT"
+    setsid fastdds discovery -i "$id" -l 127.0.0.1 -p "$LOCAL_DS_PORT" \
+        > "$LOGDIR/discovery.log" 2>&1 < /dev/null &
+    LOCAL_DS=$!
+    sleep 2
+    if ! alive "$LOCAL_DS"; then
+        say "could not start a local discovery server (see $LOGDIR/discovery.log); continuing without"
+        LOCAL_DS=""; return 0
+    fi
+    ROS_DISCOVERY_SERVER="$(IFS=';'; echo "${entries[*]}");"
+    export ROS_DISCOVERY_SERVER
+    say "local discovery server started (ROS_DISCOVERY_SERVER=$ROS_DISCOVERY_SERVER)"
+}
+
 [ -f "$MAP" ] || { echo "B4 map not found at $MAP; rebuild tour_guide"; exit 1; }
+if timeout 10 ros2 run nav2_lifecycle_manager lifecycle_manager 2>&1 | grep -q "symbol lookup error"; then
+    say "this computer's Nav2 install is broken (lifecycle_manager: symbol lookup error)."
+    say "Fix it once with:  bash $SCRIPT_DIR/fix_lab_nav2.sh   and run this script again."
+    exit 1
+fi
+start_local_discovery
 clean_dds
 
 say "looking for the robot (ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0})"
-battery="$(timeout 20 ros2 topic echo --once /battery_state --field percentage 2>/dev/null | head -1)"
+battery="$(timeout 20 ros2 topic echo --once /battery_state --field percentage 2>/dev/null)"
 if [ -z "$battery" ]; then
-    say "can't see the robot's /battery_state. Check that it is on, that this laptop is on"
-    say "its network, and that ROS_DOMAIN_ID matches the robot (as in Project 2)."
-    exit 1
+    say "can't see the robot's /battery_state. Check that it is on, and that this terminal ran"
+    say "robot-setup.sh and the lines it printed for this robot."
+    stop_all; exit 1
 fi
-say "robot found; real battery at $(awk -v b="$battery" 'BEGIN { printf "%.0f", b * 100 }') %"
+battery="$(printf '%s\n' "$battery" | grep -m1 -E '^[0-9]*[.]?[0-9]+([eE][-+]?[0-9]+)?$')"
+if [ -n "$battery" ]; then
+    say "robot found; real battery at $(awk -v b="$battery" 'BEGIN { printf "%.0f", b * 100 }') %"
+else
+    say "robot found"
+fi
+
+if [ "$SIM_TIME" = false ]; then
+    say "starting the robot's LiDAR"
+    timeout 30 ros2 service call /start_motor std_srvs/srv/Empty "{}" > /dev/null 2>&1 \
+        || say "could not reach /start_motor; if the LiDAR is not spinning, start it on the robot"
+fi
 
 say "starting localization on the B4 map (log: $LOC_LOG)"
 setsid ros2 launch turtlebot4_navigation localization.launch.py map:="$MAP" \

@@ -13,7 +13,7 @@
     time_budget_s: 0.0
     replan_margin_pct: 3.0
     battery_topic: /battery_state
-    battery_wait_s: 120.0         # the first battery message can take a minute over the lab network
+    battery_wait_s: 120.0
     use_sim_battery: false        # enable only for a supervised short demo
     sim_battery_topic: /sim_battery_state
     set_initial_pose: true        # the tour starts with the robot on its dock

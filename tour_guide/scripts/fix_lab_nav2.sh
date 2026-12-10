@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
-# One-time fix for REPF B4 lab computers whose ROS install is partly updated: Nav2's
-# lifecycle_manager fails with "symbol lookup error ... diagnostic_updater", so localization
-# and Nav2 never activate. Builds the installed Nav2 version of nav2_lifecycle_manager from
-# source into ~/tour_ws against this computer's libraries. Needs no sudo; run it once per
-# computer (home folders are not shared between the lab computers).
 set -eu
 WS="$HOME/tour_ws"
 
-set +u   # the ROS setup scripts read unset variables
-# shellcheck disable=SC1091
+set +u
 source /opt/ros/jazzy/setup.bash
 set -u
 
@@ -33,10 +27,9 @@ done
 
 cd "$WS"
 colcon build --symlink-install --packages-select nav2_lifecycle_manager --cmake-args -DBUILD_TESTING=OFF
-touch "$WS/src/navigation2/COLCON_IGNORE"   # later workspace builds leave it as built
+touch "$WS/src/navigation2/COLCON_IGNORE"
 
 set +u
-# shellcheck disable=SC1091
 source "$WS/install/setup.bash"
 set -u
 if broken; then

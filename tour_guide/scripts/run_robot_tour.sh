@@ -3,11 +3,8 @@
 # Same startup as Project 2: localization on the B4 map, then Nav2, then the tour nodes
 # (stop_manager, energy_model, tour_planner, tour_executive, narration_display).
 #
-# Before running: robot on its dock and powered up, and this terminal connected to it. On the
-# REPF B4 lab computers that means running robot-setup.sh and the lines it prints (see the
-# README). The script then starts a local discovery server for the nodes on this computer and
-# the robot's LiDAR. If it reports that this computer's Nav2 install is broken, run
-# fix_lab_nav2.sh (next to this script) once.
+# Before running: robot on its dock and powered up, laptop on the robot's network with
+# the same ROS_DOMAIN_ID as in Project 2.
 #
 # Usage:  run_robot_tour.sh [tour_robot.launch.py arguments]
 #   e.g.  run_robot_tour.sh use_sim_battery:=true sim_battery_start_percentage:=0.6
@@ -59,7 +56,7 @@ stop_group() {  # Ctrl+C a launch (its own session) and everything it started
 
 stop_all() {
     stop_group "$TOUR"; stop_group "$NAV"; stop_group "$LOC"
-    [ -z "$LOCAL_DS" ] || kill -TERM -- "-$LOCAL_DS" 2>/dev/null  # it ignores Ctrl+C
+    [ -z "$LOCAL_DS" ] || kill -TERM -- "-$LOCAL_DS" 2>/dev/null
     LOC="" NAV="" TOUR="" LOCAL_DS=""
 }
 
@@ -82,9 +79,6 @@ wait_for() {  # wait_for <log> <pattern> <timeout_s> <pid>
 }
 
 start_local_discovery() {
-    # robot-setup.sh points every node at the robot's discovery server. Nodes on this computer
-    # then find each other over Wi-Fi through the robot, and Nav2's startup often stalls on lost
-    # replies. A local server (in the first free slot of ROS_DISCOVERY_SERVER) fixes that.
     [ -n "${ROS_DISCOVERY_SERVER:-}" ] || return 0
     case "$ROS_DISCOVERY_SERVER" in *"127.0.0.1:$LOCAL_DS_PORT"*) return 0 ;; esac
     local entries id=0
@@ -127,7 +121,7 @@ else
     say "robot found"
 fi
 
-if [ "$SIM_TIME" = false ]; then  # docked robots usually have the LiDAR motor off
+if [ "$SIM_TIME" = false ]; then
     say "starting the robot's LiDAR"
     timeout 30 ros2 service call /start_motor std_srvs/srv/Empty "{}" > /dev/null 2>&1 \
         || say "could not reach /start_motor; if the LiDAR is not spinning, start it on the robot"

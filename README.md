@@ -23,7 +23,7 @@ A TurtleBot 4 tour guide that visits landmark stops, shows commentary for each s
 | --- | --- |
 | `tour_guide_interfaces` | Messages and services: `Stop`, `StopArray`, `EstimateCost`, `PlanTour` |
 | `tour_guide_shared` | `stop_manager`, `energy_model`, `tour_planner`, `sim_battery`; the B4 stops (`config/stops.yaml`) |
-| `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map and its Gazebo world, executive configs, `scripts/run_robot_tour.sh` |
+| `tour_guide` | `tour_executive`, `narration_display`, launch files, the REPF B4 map and its Gazebo world, executive configs, `scripts/run_robot_tour.sh`, `scripts/fix_lab_nav2.sh` |
 | `p1_reactive` | Reactive behaviors from Projects 1 and 2 |
 
 ## Prerequisites
@@ -51,15 +51,36 @@ without it, it draws the same screen in the terminal.
 
 ## Live demo on the TurtleBot 4 (REPF B4)
 
-Before starting: the robot is on its dock and powered up, and the laptop is on the robot's
-network with the same `ROS_DOMAIN_ID` (as in Project 2).
+Steps on the REPF B4 lab computers (as in the course guide "How to Connect to the OU
+TurtleBots 4"); `<robot>` is the name printed on the robot:
 
-One command starts localization on the B4 map, then Nav2, then the tour nodes and the
-commentary screen, and prints the tour's progress:
+1. Put the robot on the dock against the wall between Lab entrance and the TurtleBot Nesting
+   Site (the dock pose `dock_x`, `dock_y`, `dock_yaw_deg` in
+   `tour_guide/config/executive_robot.yaml`).
+2. Check that the robot is up (password `student`). `ros2 topic list` must show `/scan`, `/tf`
+   and `/odom`; if it does not, run `turtlebot4-daemon-restart` and list again.
 
-```bash
-bash ~/tour_ws/src/tour-guide/tour_guide/scripts/run_robot_tour.sh use_sim_battery:=true sim_battery_start_percentage:=1.0
-```
+   ```bash
+   ssh student@<robot>.cs.nor.ou.edu
+   ros2 topic list
+   exit
+   ```
+
+3. On the lab computer, clone and build the workspace (see Build) if it is not there yet. In
+   the terminal you will run the demo from, run `robot-setup.sh`, enter the robot's name and
+   run the lines it prints.
+4. Run the demo from that terminal:
+
+   ```bash
+   bash ~/tour_ws/src/tour-guide/tour_guide/scripts/run_robot_tour.sh use_sim_battery:=true sim_battery_start_percentage:=1.0
+   ```
+
+The script starts a local discovery server for the nodes on this computer and the robot's
+LiDAR, then localization on the B4 map, Nav2, the tour nodes and the commentary screen, and
+prints the tour's progress. If it says this computer's Nav2 install is broken (some lab
+computers have a partly updated ROS install), run
+`bash ~/tour_ws/src/tour-guide/tour_guide/scripts/fix_lab_nav2.sh` once and start again. If it
+stops with "Nav2 did not come up", run it again.
 
 After the tour the screen stays up; press Ctrl+C to shut everything down. Ctrl+C during a
 tour stops the robot where it is. Logs go to `~/tour_logs/<date-time>/`.
